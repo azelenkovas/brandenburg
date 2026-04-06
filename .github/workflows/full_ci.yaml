@@ -1,9 +1,9 @@
 name: CI Full
 
-# on:
-#   pull_request:
-#   push:
-#     branches: [main, master]
+on:
+  pull_request:
+  push:
+    branches: [main, master]
 
 env:
   CARGO_TERM_COLOR: always
@@ -73,23 +73,37 @@ jobs:
       - name: Run clippy
         run: cargo clippy --all-features --workspace -- -D warnings
 
-  coverage:
-    name: Code Coverage
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+  # coverage:
+  #   name: Code Coverage
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
       
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+  #     - name: Install Rust
+  #       uses: dtolnay/rust-toolchain@stable
       
-      - name: Install tarpaulin
-        run: cargo install cargo-tarpaulin
+  #     - name: Install tarpaulin
+  #       run: cargo install cargo-tarpaulin
       
-      - name: Generate coverage
-        run: cargo tarpaulin --verbose --all-features --workspace --timeout 120 --out xml
+  #     - name: Generate coverage
+  #       run: cargo tarpaulin --verbose --all-features --workspace --timeout 120 --out xml
       
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
-        with:
-          files: ./cobertura.xml
-          fail_ci_if_error: false
+  #     - name: Upload coverage to Codecov
+  #       uses: codecov/codecov-action@v4
+  #       with:
+  #         files: ./cobertura.xml
+  #         fail_ci_if_error: false
+
+  # audit:
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+      
+  #     - name: Install Rust
+  #       uses: dtolnay/rust-toolchain@stable
+      
+  #     - name: Install cargo-audit
+  #       run: cargo install cargo-audit
+      
+  #     - name: Run security audit
+  #       run: cargo audit
