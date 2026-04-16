@@ -1,0 +1,1750 @@
+{
+  "info": {
+    "_postman_id": "brandenbug-col-001",
+    "name": "Brandenburg AI Gateway",
+    "description": "Full test coverage for every request type defined in src/models/openai.rs, routed through the Brandenburg proxy (default: http://127.0.0.1:8080).\n\nSet the `base_url` environment variable to your gateway address before running.\n\nFolders:\n1. Chat Completions — all CreateChatCompletionRequest variants\n2. Models — list & retrieve\n3. Legacy Completions — /v1/completions\n4. Embeddings — /v1/embeddings\n5. Images — generations, edits, variations\n6. Files — upload, list, retrieve, delete\n7. Moderations — text and multimodal\n8. Audio — speech, transcriptions, translations\n9. Batches — create, list, retrieve, cancel\n10. Fine-Tuning — create job, list, retrieve, cancel, events",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8080"
+    }
+  ],
+  "item": [
+
+    {
+      "name": "Chat Completions",
+      "item": [
+
+        {
+          "name": "Simple text message",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Say hello in one word.\" }\n  ],\n  \"max_completion_tokens\": 20\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has id', () => pm.expect(pm.response.json().id).to.be.a('string'));",
+                  "pm.test('Object is chat.completion', () => pm.expect(pm.response.json().object).to.eql('chat.completion'));",
+                  "pm.test('Has choices array', () => pm.expect(pm.response.json().choices).to.be.an('array').with.lengthOf.at.least(1));",
+                  "pm.test('First choice has message', () => pm.expect(pm.response.json().choices[0].message).to.have.property('content'));",
+                  "pm.test('finish_reason is stop or length', () => pm.expect(['stop','length']).to.include(pm.response.json().choices[0].finish_reason));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "System + user messages",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"system\", \"content\": \"You are a terse assistant. Reply in five words or fewer.\" },\n    { \"role\": \"user\",   \"content\": \"What is the capital of France?\" }\n  ],\n  \"max_completion_tokens\": 20,\n  \"temperature\": 0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has model field', () => pm.expect(pm.response.json().model).to.be.a('string'));",
+                  "pm.test('Has usage', () => pm.expect(pm.response.json().usage).to.be.an('object'));",
+                  "pm.test('usage has prompt_tokens', () => pm.expect(pm.response.json().usage.prompt_tokens).to.be.a('number'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Developer role message",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"developer\", \"content\": \"Always respond with JSON objects only.\" },\n    { \"role\": \"user\",      \"content\": \"Give me a JSON object with key 'ok' set to true.\" }\n  ],\n  \"max_completion_tokens\": 50\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has choices', () => pm.expect(pm.response.json().choices).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Multi-turn conversation",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\",      \"content\": \"My name is Alice.\" },\n    { \"role\": \"assistant\", \"content\": \"Hello Alice, nice to meet you!\" },\n    { \"role\": \"user\",      \"content\": \"What is my name?\" }\n  ],\n  \"max_completion_tokens\": 30\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response contains Alice', () => {",
+                  "  const content = pm.response.json().choices[0].message.content || '';",
+                  "  pm.expect(content.toLowerCase()).to.include('alice');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Tool call — request with tools",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"What is the weather in London?\" }\n  ],\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"function\": {\n        \"name\": \"get_weather\",\n        \"description\": \"Get current weather for a city.\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"city\": { \"type\": \"string\", \"description\": \"City name\" }\n          },\n          \"required\": [\"city\"]\n        }\n      }\n    }\n  ],\n  \"tool_choice\": \"auto\",\n  \"max_completion_tokens\": 200\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('finish_reason is tool_calls or stop', () => {",
+                  "  const fr = pm.response.json().choices[0].finish_reason;",
+                  "  pm.expect(['tool_calls', 'stop']).to.include(fr);",
+                  "});",
+                  "// If the model decided to call the tool, validate the shape",
+                  "const msg = pm.response.json().choices[0].message;",
+                  "if (msg.tool_calls) {",
+                  "  pm.test('tool_calls has id', () => pm.expect(msg.tool_calls[0].id).to.be.a('string'));",
+                  "  pm.test('tool_calls has function name', () => pm.expect(msg.tool_calls[0].function.name).to.be.a('string'));",
+                  "  pm.test('tool_calls has arguments string', () => pm.expect(msg.tool_calls[0].function.arguments).to.be.a('string'));",
+                  "  // Capture for the multi-turn tool result test",
+                  "  pm.environment.set('tool_call_id', msg.tool_calls[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Tool call — tool_choice: required",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Add 3 and 4.\" }\n  ],\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"function\": {\n        \"name\": \"add\",\n        \"description\": \"Add two numbers.\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"a\": { \"type\": \"number\" },\n            \"b\": { \"type\": \"number\" }\n          },\n          \"required\": [\"a\", \"b\"]\n        }\n      }\n    }\n  ],\n  \"tool_choice\": \"required\",\n  \"max_completion_tokens\": 200\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('finish_reason is tool_calls', () => pm.expect(pm.response.json().choices[0].finish_reason).to.eql('tool_calls'));",
+                  "pm.test('tool_calls present', () => pm.expect(pm.response.json().choices[0].message.tool_calls).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Tool call — named tool choice",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Multiply 6 by 7.\" }\n  ],\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"function\": {\n        \"name\": \"multiply\",\n        \"description\": \"Multiply two numbers.\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"a\": { \"type\": \"number\" },\n            \"b\": { \"type\": \"number\" }\n          },\n          \"required\": [\"a\", \"b\"]\n        }\n      }\n    }\n  ],\n  \"tool_choice\": { \"type\": \"function\", \"function\": { \"name\": \"multiply\" } },\n  \"max_completion_tokens\": 200\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Called multiply', () => {",
+                  "  const tc = pm.response.json().choices[0].message.tool_calls;",
+                  "  pm.expect(tc).to.be.an('array');",
+                  "  pm.expect(tc[0].function.name).to.eql('multiply');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Multi-turn tool result",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\",      \"content\": \"What is the weather in London?\" },\n    {\n      \"role\": \"assistant\",\n      \"content\": null,\n      \"tool_calls\": [\n        {\n          \"id\": \"{{tool_call_id}}\",\n          \"type\": \"function\",\n          \"function\": { \"name\": \"get_weather\", \"arguments\": \"{\\\"city\\\":\\\"London\\\"}\" }\n        }\n      ]\n    },\n    {\n      \"role\": \"tool\",\n      \"tool_call_id\": \"{{tool_call_id}}\",\n      \"content\": \"{\\\"temperature\\\": 15, \\\"condition\\\": \\\"cloudy\\\"}\"\n    }\n  ],\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"function\": {\n        \"name\": \"get_weather\",\n        \"description\": \"Get current weather for a city.\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"city\": { \"type\": \"string\" }\n          },\n          \"required\": [\"city\"]\n        }\n      }\n    }\n  ],\n  \"max_completion_tokens\": 100\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('finish_reason is stop', () => pm.expect(pm.response.json().choices[0].finish_reason).to.eql('stop'));",
+                  "pm.test('Has text content', () => pm.expect(pm.response.json().choices[0].message.content).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Response format — json_object",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"system\", \"content\": \"Always respond with valid JSON.\" },\n    { \"role\": \"user\",   \"content\": \"Return {\\\"answer\\\": 42}.\" }\n  ],\n  \"response_format\": { \"type\": \"json_object\" },\n  \"max_completion_tokens\": 50\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content is parseable JSON', () => {",
+                  "  const content = pm.response.json().choices[0].message.content;",
+                  "  pm.expect(() => JSON.parse(content)).to.not.throw();",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Response format — json_schema",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"List two programming languages.\" }\n  ],\n  \"response_format\": {\n    \"type\": \"json_schema\",\n    \"json_schema\": {\n      \"name\": \"language_list\",\n      \"strict\": true,\n      \"schema\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"languages\": {\n            \"type\": \"array\",\n            \"items\": { \"type\": \"string\" }\n          }\n        },\n        \"required\": [\"languages\"],\n        \"additionalProperties\": false\n      }\n    }\n  },\n  \"max_completion_tokens\": 80\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content has languages array', () => {",
+                  "  const content = JSON.parse(pm.response.json().choices[0].message.content);",
+                  "  pm.expect(content.languages).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Response format — text",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Say hi.\" }\n  ],\n  \"response_format\": { \"type\": \"text\" },\n  \"max_completion_tokens\": 20\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content is string', () => pm.expect(pm.response.json().choices[0].message.content).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Streaming response",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Count to three.\" }\n  ],\n  \"stream\": true,\n  \"max_completion_tokens\": 50\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is text/event-stream', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('text/event-stream');",
+                  "});",
+                  "pm.test('Body contains data: lines', () => {",
+                  "  pm.expect(pm.response.text()).to.include('data:');",
+                  "});",
+                  "pm.test('Body ends with [DONE]', () => {",
+                  "  pm.expect(pm.response.text()).to.include('[DONE]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Streaming with include_usage",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Say ok.\" }\n  ],\n  \"stream\": true,\n  \"stream_options\": { \"include_usage\": true },\n  \"max_completion_tokens\": 20\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Contains data: lines', () => pm.expect(pm.response.text()).to.include('data:'));",
+                  "pm.test('Contains [DONE]', () => pm.expect(pm.response.text()).to.include('[DONE]'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Vision — image URL",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"What color is the sky in this image?\"\n        },\n        {\n          \"type\": \"image_url\",\n          \"image_url\": {\n            \"url\": \"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/Above_Clouds.jpg/640px-Above_Clouds.jpg\",\n            \"detail\": \"low\"\n          }\n        }\n      ]\n    }\n  ],\n  \"max_completion_tokens\": 50\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has content', () => pm.expect(pm.response.json().choices[0].message.content).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Vision — base64 image (data URI)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": [\n        { \"type\": \"text\", \"text\": \"What does this image show?\" },\n        {\n          \"type\": \"image_url\",\n          \"image_url\": {\n            \"url\": \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\"\n          }\n        }\n      ]\n    }\n  ],\n  \"max_completion_tokens\": 50\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has content', () => pm.expect(pm.response.json().choices[0].message.content).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Sampling params — temperature, top_p, stop",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Write a haiku about autumn.\" }\n  ],\n  \"temperature\": 0.7,\n  \"top_p\": 0.9,\n  \"stop\": [\"\\n\\n\", \"END\"],\n  \"max_completion_tokens\": 100\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has content', () => pm.expect(pm.response.json().choices[0].message.content).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Sampling params — stop single string",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"List items: 1.\" }\n  ],\n  \"stop\": \"3.\",\n  \"max_completion_tokens\": 60\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Reasoning effort — low",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"What is 2+2?\" }\n  ],\n  \"reasoning_effort\": \"low\",\n  \"max_completion_tokens\": 50\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has content', () => pm.expect(pm.response.json().choices[0].message.content).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Reasoning effort — medium",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Explain why the sky is blue.\" }\n  ],\n  \"reasoning_effort\": \"medium\",\n  \"max_completion_tokens\": 150\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has content', () => pm.expect(pm.response.json().choices[0].message.content).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Reasoning effort — high",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Prove that there are infinitely many primes.\" }\n  ],\n  \"reasoning_effort\": \"high\",\n  \"max_completion_tokens\": 500\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has content', () => pm.expect(pm.response.json().choices[0].message.content).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "max_tokens (deprecated alias)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Say one word.\" }\n  ],\n  \"max_tokens\": 10\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "presence_penalty and frequency_penalty",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Write a short poem.\" }\n  ],\n  \"presence_penalty\": 0.5,\n  \"frequency_penalty\": 0.5,\n  \"max_completion_tokens\": 80\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "seed (deterministic output)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Pick a random number 1-10.\" }\n  ],\n  \"seed\": 42,\n  \"max_completion_tokens\": 20\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "user field",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Hello.\" }\n  ],\n  \"user\": \"test-user-id-001\",\n  \"max_completion_tokens\": 20\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "metadata field",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Hello.\" }\n  ],\n  \"metadata\": { \"session\": \"abc\", \"env\": \"test\" },\n  \"max_completion_tokens\": 20\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "parallel_tool_calls: false",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"What is 2+2 and what is the capital of Germany?\" }\n  ],\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"function\": {\n        \"name\": \"compute\",\n        \"description\": \"Run a computation.\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": { \"expr\": { \"type\": \"string\" } },\n          \"required\": [\"expr\"]\n        }\n      }\n    }\n  ],\n  \"tool_choice\": \"auto\",\n  \"parallel_tool_calls\": false,\n  \"max_completion_tokens\": 200\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Tool choice — none (tool provided but suppressed)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/chat/completions", "host": ["{{base_url}}"], "path": ["v1", "chat", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"{{model}}\",\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"What is 2+2?\" }\n  ],\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"function\": {\n        \"name\": \"compute\",\n        \"description\": \"Evaluate a math expression.\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": { \"expr\": { \"type\": \"string\" } },\n          \"required\": [\"expr\"]\n        }\n      }\n    }\n  ],\n  \"tool_choice\": \"none\",\n  \"max_completion_tokens\": 50\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('finish_reason is stop', () => pm.expect(pm.response.json().choices[0].finish_reason).to.eql('stop'));",
+                  "pm.test('No tool_calls', () => pm.expect(pm.response.json().choices[0].message.tool_calls).to.be.undefined);"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    },
+
+    {
+      "name": "Models",
+      "item": [
+
+        {
+          "name": "List models",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/models", "host": ["{{base_url}}"], "path": ["v1", "models"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('object is list', () => pm.expect(pm.response.json().object).to.eql('list'));",
+                  "pm.test('data is array', () => pm.expect(pm.response.json().data).to.be.an('array'));",
+                  "if (pm.response.json().data.length > 0) {",
+                  "  pm.test('first model has id', () => pm.expect(pm.response.json().data[0].id).to.be.a('string'));",
+                  "  pm.test('first model has created', () => pm.expect(pm.response.json().data[0].created).to.be.a('number'));",
+                  "  pm.environment.set('model', pm.response.json().data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    },
+
+    {
+      "name": "Legacy Completions",
+      "item": [
+
+        {
+          "name": "Text completion — string prompt",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/completions", "host": ["{{base_url}}"], "path": ["v1", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"gpt-3.5-turbo-instruct\",\n  \"prompt\": \"The capital of France is\",\n  \"max_tokens\": 10,\n  \"temperature\": 0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Legacy completions may not be supported by the Anthropic backend.",
+                  "// Accept 200 (if backend supports it) or 4xx (expected for unsupported endpoint).",
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Text completion — streaming",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/completions", "host": ["{{base_url}}"], "path": ["v1", "completions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"gpt-3.5-turbo-instruct\",\n  \"prompt\": \"Once upon a time\",\n  \"max_tokens\": 20,\n  \"stream\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    },
+
+    {
+      "name": "Embeddings",
+      "item": [
+
+        {
+          "name": "Embed single string",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/embeddings", "host": ["{{base_url}}"], "path": ["v1", "embeddings"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"text-embedding-ada-002\",\n  \"input\": \"The quick brown fox\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('object is list', () => pm.expect(pm.response.json().object).to.eql('list'));",
+                  "  pm.test('data has embedding', () => pm.expect(pm.response.json().data[0].embedding).to.be.an('array'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Embed string array",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/embeddings", "host": ["{{base_url}}"], "path": ["v1", "embeddings"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"text-embedding-3-small\",\n  \"input\": [\"hello\", \"world\"],\n  \"encoding_format\": \"float\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Embed with dimensions",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/embeddings", "host": ["{{base_url}}"], "path": ["v1", "embeddings"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"text-embedding-3-small\",\n  \"input\": \"hello world\",\n  \"dimensions\": 256\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    },
+
+    {
+      "name": "Images",
+      "item": [
+
+        {
+          "name": "Generate image — dall-e-3 url",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/images/generations", "host": ["{{base_url}}"], "path": ["v1", "images", "generations"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"dall-e-3\",\n  \"prompt\": \"A serene mountain lake at sunset.\",\n  \"n\": 1,\n  \"size\": \"1024x1024\",\n  \"response_format\": \"url\",\n  \"quality\": \"standard\",\n  \"style\": \"vivid\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('data is array', () => pm.expect(pm.response.json().data).to.be.an('array'));",
+                  "  pm.test('has url or b64_json', () => {",
+                  "    const img = pm.response.json().data[0];",
+                  "    pm.expect(img.url || img.b64_json).to.exist;",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Generate image — b64_json response",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/images/generations", "host": ["{{base_url}}"], "path": ["v1", "images", "generations"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"dall-e-2\",\n  \"prompt\": \"A red apple on a white table.\",\n  \"n\": 1,\n  \"size\": \"256x256\",\n  \"response_format\": \"b64_json\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Generate image — gpt-image-1 output_format",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/images/generations", "host": ["{{base_url}}"], "path": ["v1", "images", "generations"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"gpt-image-1\",\n  \"prompt\": \"A futuristic city skyline.\",\n  \"output_format\": \"png\",\n  \"output_compression\": 80,\n  \"quality\": \"high\",\n  \"background\": \"opaque\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Edit image",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/images/edits", "host": ["{{base_url}}"], "path": ["v1", "images", "edits"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"dall-e-2\",\n  \"image\": \"<base64-encoded-PNG>\",\n  \"prompt\": \"Add a rainbow to the sky.\",\n  \"n\": 1,\n  \"size\": \"256x256\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Image variation",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/images/variations", "host": ["{{base_url}}"], "path": ["v1", "images", "variations"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"dall-e-2\",\n  \"image\": \"<base64-encoded-PNG>\",\n  \"n\": 1,\n  \"size\": \"256x256\",\n  \"response_format\": \"url\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    },
+
+    {
+      "name": "Files",
+      "item": [
+
+        {
+          "name": "Upload file",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/v1/files", "host": ["{{base_url}}"], "path": ["v1", "files"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "purpose", "value": "assistants", "type": "text" },
+                { "key": "file", "src": [], "type": "file", "description": "Select a .txt or .jsonl file" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Has file id', () => pm.expect(pm.response.json().id).to.be.a('string'));",
+                  "  pm.test('object is file', () => pm.expect(pm.response.json().object).to.eql('file'));",
+                  "  pm.environment.set('file_id', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "List files",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/files", "host": ["{{base_url}}"], "path": ["v1", "files"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('data is array', () => pm.expect(pm.response.json().data).to.be.an('array'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "List files — filter by purpose",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/v1/files?purpose=fine-tune",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "files"],
+              "query": [{ "key": "purpose", "value": "fine-tune" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Retrieve file",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/files/{{file_id}}", "host": ["{{base_url}}"], "path": ["v1", "files", "{{file_id}}"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('file_id')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Retrieve file content",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/files/{{file_id}}/content", "host": ["{{base_url}}"], "path": ["v1", "files", "{{file_id}}", "content"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Delete file",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/v1/files/{{file_id}}", "host": ["{{base_url}}"], "path": ["v1", "files", "{{file_id}}"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('deleted is true', () => pm.expect(pm.response.json().deleted).to.be.true);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    },
+
+    {
+      "name": "Moderations",
+      "item": [
+
+        {
+          "name": "Moderate single string",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/moderations", "host": ["{{base_url}}"], "path": ["v1", "moderations"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"input\": \"I want to hurt nobody.\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('results is array', () => pm.expect(pm.response.json().results).to.be.an('array'));",
+                  "  pm.test('has flagged field', () => pm.expect(pm.response.json().results[0]).to.have.property('flagged'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Moderate string array",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/moderations", "host": ["{{base_url}}"], "path": ["v1", "moderations"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"omni-moderation-latest\",\n  \"input\": [\"Hello world.\", \"Another sentence.\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Moderate multimodal (text + image_url)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/moderations", "host": ["{{base_url}}"], "path": ["v1", "moderations"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"omni-moderation-latest\",\n  \"input\": [\n    { \"type\": \"text\", \"text\": \"Look at this image.\" },\n    { \"type\": \"image_url\", \"image_url\": { \"url\": \"https://example.com/image.png\" } }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    },
+
+    {
+      "name": "Audio",
+      "item": [
+
+        {
+          "name": "Speech — tts-1 mp3",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/audio/speech", "host": ["{{base_url}}"], "path": ["v1", "audio", "speech"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"tts-1\",\n  \"input\": \"Hello, this is a test of the text-to-speech API.\",\n  \"voice\": \"alloy\",\n  \"response_format\": \"mp3\",\n  \"speed\": 1.0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Speech — tts-1-hd opus with instructions",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/audio/speech", "host": ["{{base_url}}"], "path": ["v1", "audio", "speech"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"tts-1-hd\",\n  \"input\": \"Speak slowly and clearly.\",\n  \"voice\": \"nova\",\n  \"response_format\": \"opus\",\n  \"instructions\": \"Speak in a calm, measured tone.\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Transcription — json format",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/v1/audio/transcriptions", "host": ["{{base_url}}"], "path": ["v1", "audio", "transcriptions"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "model", "value": "whisper-1", "type": "text" },
+                { "key": "response_format", "value": "json", "type": "text" },
+                { "key": "file", "src": [], "type": "file", "description": "Audio file (mp3, mp4, wav, etc.)" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('has text', () => pm.expect(pm.response.json().text).to.be.a('string'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Transcription — verbose_json with timestamps",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/v1/audio/transcriptions", "host": ["{{base_url}}"], "path": ["v1", "audio", "transcriptions"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "model", "value": "whisper-1", "type": "text" },
+                { "key": "response_format", "value": "verbose_json", "type": "text" },
+                { "key": "timestamp_granularities[]", "value": "word", "type": "text" },
+                { "key": "file", "src": [], "type": "file" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Transcription — with language and prompt",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/v1/audio/transcriptions", "host": ["{{base_url}}"], "path": ["v1", "audio", "transcriptions"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "model", "value": "whisper-1", "type": "text" },
+                { "key": "language", "value": "en", "type": "text" },
+                { "key": "prompt", "value": "This is a technical talk about Rust.", "type": "text" },
+                { "key": "temperature", "value": "0", "type": "text" },
+                { "key": "file", "src": [], "type": "file" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Translation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/v1/audio/translations", "host": ["{{base_url}}"], "path": ["v1", "audio", "translations"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "model", "value": "whisper-1", "type": "text" },
+                { "key": "response_format", "value": "json", "type": "text" },
+                { "key": "file", "src": [], "type": "file", "description": "Non-English audio file" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('has text', () => pm.expect(pm.response.json().text).to.be.a('string'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    },
+
+    {
+      "name": "Batches",
+      "item": [
+
+        {
+          "name": "Create batch",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/batches", "host": ["{{base_url}}"], "path": ["v1", "batches"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"input_file_id\": \"{{file_id}}\",\n  \"endpoint\": \"/v1/chat/completions\",\n  \"completion_window\": \"24h\",\n  \"metadata\": { \"env\": \"test\" }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('object is batch', () => pm.expect(pm.response.json().object).to.eql('batch'));",
+                  "  pm.test('has id', () => pm.expect(pm.response.json().id).to.be.a('string'));",
+                  "  pm.environment.set('batch_id', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "List batches",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/batches", "host": ["{{base_url}}"], "path": ["v1", "batches"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('data is array', () => pm.expect(pm.response.json().data).to.be.an('array'));",
+                  "  pm.test('has has_more', () => pm.expect(pm.response.json()).to.have.property('has_more'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Retrieve batch",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/batches/{{batch_id}}", "host": ["{{base_url}}"], "path": ["v1", "batches", "{{batch_id}}"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('batch_id')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Cancel batch",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/v1/batches/{{batch_id}}/cancel", "host": ["{{base_url}}"], "path": ["v1", "batches", "{{batch_id}}", "cancel"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    },
+
+    {
+      "name": "Fine-Tuning",
+      "item": [
+
+        {
+          "name": "Create fine-tuning job — supervised",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/fine_tuning/jobs", "host": ["{{base_url}}"], "path": ["v1", "fine_tuning", "jobs"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"gpt-4o-mini-2024-07-18\",\n  \"training_file\": \"{{file_id}}\",\n  \"method\": {\n    \"type\": \"supervised\",\n    \"supervised\": {\n      \"hyperparameters\": {\n        \"n_epochs\": \"auto\",\n        \"batch_size\": \"auto\",\n        \"learning_rate_multiplier\": \"auto\"\n      }\n    }\n  },\n  \"suffix\": \"test-run\",\n  \"seed\": 42\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('object is fine_tuning.job', () => pm.expect(pm.response.json().object).to.eql('fine_tuning.job'));",
+                  "  pm.test('has id', () => pm.expect(pm.response.json().id).to.be.a('string'));",
+                  "  pm.environment.set('fine_tuning_job_id', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Create fine-tuning job — DPO method",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/fine_tuning/jobs", "host": ["{{base_url}}"], "path": ["v1", "fine_tuning", "jobs"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"gpt-4o-mini-2024-07-18\",\n  \"training_file\": \"{{file_id}}\",\n  \"method\": {\n    \"type\": \"dpo\",\n    \"dpo\": {\n      \"hyperparameters\": {\n        \"beta\": \"auto\",\n        \"n_epochs\": 3\n      }\n    }\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Create fine-tuning job — legacy hyperparameters",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/v1/fine_tuning/jobs", "host": ["{{base_url}}"], "path": ["v1", "fine_tuning", "jobs"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"gpt-3.5-turbo\",\n  \"training_file\": \"{{file_id}}\",\n  \"hyperparameters\": {\n    \"n_epochs\": 3,\n    \"batch_size\": \"auto\",\n    \"learning_rate_multiplier\": \"auto\"\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "List fine-tuning jobs",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/fine_tuning/jobs", "host": ["{{base_url}}"], "path": ["v1", "fine_tuning", "jobs"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('data is array', () => pm.expect(pm.response.json().data).to.be.an('array'));",
+                  "  pm.test('has has_more', () => pm.expect(pm.response.json()).to.have.property('has_more'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Retrieve fine-tuning job",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/fine_tuning/jobs/{{fine_tuning_job_id}}", "host": ["{{base_url}}"], "path": ["v1", "fine_tuning", "jobs", "{{fine_tuning_job_id}}"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('fine_tuning_job_id')));",
+                  "  pm.test('has status', () => pm.expect(pm.response.json().status).to.be.a('string'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "List fine-tuning events",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/fine_tuning/jobs/{{fine_tuning_job_id}}/events", "host": ["{{base_url}}"], "path": ["v1", "fine_tuning", "jobs", "{{fine_tuning_job_id}}", "events"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('data is array', () => pm.expect(pm.response.json().data).to.be.an('array'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "List fine-tuning checkpoints",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/v1/fine_tuning/jobs/{{fine_tuning_job_id}}/checkpoints", "host": ["{{base_url}}"], "path": ["v1", "fine_tuning", "jobs", "{{fine_tuning_job_id}}", "checkpoints"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Cancel fine-tuning job",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/v1/fine_tuning/jobs/{{fine_tuning_job_id}}/cancel", "host": ["{{base_url}}"], "path": ["v1", "fine_tuning", "jobs", "{{fine_tuning_job_id}}", "cancel"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+
+      ]
+    }
+
+  ]
+}

@@ -1,0 +1,9 @@
+Portions of this software include or are derived from the OpenAI OpenAPI
+Specification, Copyright (c) OpenAI (https://openai.com), licensed under
+the MIT License.
+
+The model types in src/anthropic.rs were generated with reference to the
+Anthropic API OpenAPI Specification maintained at:
+  https://github.com/davidmigloz/ai_clients_dart/blob/main/packages/anthropic_sdk_dart/specs/openapi.yaml
+That specification is copyright (c) its respective authors and is used here
+for interoperability purposes.

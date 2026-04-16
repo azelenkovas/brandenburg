@@ -1,0 +1,44 @@
+# Brandenburg AI Gateway — example configuration
+#
+# Copy this file to config.toml and fill in your credentials.
+# API keys may be written as literal strings or as "${ENV_VAR_NAME}" references
+# that are resolved from the environment at startup.
+
+# ─────────────────────────────────────────────
+# HTTP server settings
+# ─────────────────────────────────────────────
+
+[server]
+host = "127.0.0.1"
+port = 8080
+
+# ─────────────────────────────────────────────
+# Routing — which backend to use by default
+# ─────────────────────────────────────────────
+
+[routing]
+# "anthropic"  →  translate OpenAI requests to Anthropic Messages API
+# "openai"     →  pass requests through to an OpenAI-compatible endpoint
+default_backend = "anthropic"
+
+# ─────────────────────────────────────────────
+# Anthropic backend
+# ─────────────────────────────────────────────
+
+[anthropic]
+# Your Anthropic API key (literal or env-var reference).
+api_key = "${ANTHROPIC_API_KEY}"
+
+# Optional: override the base URL (useful for local mocks or proxies).
+# base_url = "https://api.anthropic.com"
+
+# ─────────────────────────────────────────────
+# OpenAI backend
+# ─────────────────────────────────────────────
+
+[openai]
+# Your OpenAI API key.
+api_key = "${OPENAI_API_KEY}"
+
+# Optional: use an OpenAI-compatible endpoint (e.g. Ollama, vLLM, Azure).
+# base_url = "https://api.openai.com"

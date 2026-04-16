@@ -4,3 +4,39 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+# Existing model / translation layer
+async-openai = "0.34.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = "0.4"
+
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+
+# HTTP server (HTTP/1.1 + HTTP/2 via hyper 1.x)
+axum = { version = "0.8", features = ["multipart"] }
+# hyper-util auto builder — accepts both HTTP/1.1 and HTTP/2 cleartext (h2c)
+# on the same port without requiring TLS.
+hyper = { version = "1", features = ["full"] }
+hyper-util = { version = "0.1", features = ["tokio", "server-auto", "http1", "http2"] }
+tower = { version = "0.5", features = ["util"] }
+
+# HTTP client (HTTP/2 to upstream APIs via ALPN)
+reqwest = { version = "0.12", features = ["json", "stream"] }
+
+# CLI argument parsing
+argh = "0.1"
+
+# Config file (TOML)
+toml = "0.8"
+
+# Stream utilities
+futures-util = "0.3"
+tokio-stream = { version = "0.1", features = ["sync"] }
+
+# Logging / tracing
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Error handling in main
+anyhow = "1"
