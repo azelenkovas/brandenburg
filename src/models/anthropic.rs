@@ -1295,8 +1295,8 @@ pub struct FileListResponse {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct FileDeleteResponse {
     pub id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub r#type: Option<String>,
+    /// Always `"file_deleted"`.
+    pub r#type: String,
 }
 
 // ============================================================
@@ -1395,6 +1395,13 @@ pub struct CreateSkillParams {
 pub struct CreateSkillVersionParams {
     pub files: Option<Value>,
 }
+
+// Skill response type aliases
+// These schema names in the spec map 1:1 to the base Skill / SkillVersion structs.
+pub type CreateSkillResponse = Skill;
+pub type GetSkillResponse = Skill;
+pub type CreateSkillVersionResponse = SkillVersion;
+pub type GetSkillVersionResponse = SkillVersion;
 
 // AnthropicBeta header value type
 pub type AnthropicBeta = String;
@@ -2532,7 +2539,7 @@ mod tests {
     fn file_delete_response_roundtrip() {
         let v = FileDeleteResponse {
             id: "file_001".into(),
-            r#type: Some("file_deleted".into()),
+            r#type: "file_deleted".into(),
         };
         roundtrip(&v);
     }

@@ -1962,6 +1962,180 @@ pub struct ListFineTuningJobEventsResponse {
 }
 
 // ---------------------------------------------------------------------------
+// Stored Chat Completions  (GET /chat/completions + CRUD on stored completions)
+// ---------------------------------------------------------------------------
+
+/// Paginated list of stored chat completions.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ChatCompletionList {
+    /// Always `"list"`.
+    pub object: String,
+    pub data: Vec<CreateChatCompletionResponse>,
+    pub first_id: String,
+    pub last_id: String,
+    pub has_more: bool,
+}
+
+/// Returned by DELETE /chat/completions/{completion_id}.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ChatCompletionDeleted {
+    /// Always `"chat.completion.deleted"`.
+    pub object: String,
+    pub id: String,
+    pub deleted: bool,
+}
+
+/// Body for POST /chat/completions/{completion_id} (update metadata).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct UpdateChatCompletionRequest {
+    pub metadata: Option<HashMap<String, String>>,
+}
+
+// ---------------------------------------------------------------------------
+// Responses API  (POST /responses etc.)
+// ---------------------------------------------------------------------------
+
+/// Returned by DELETE /responses/{response_id}.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeleteResponseResponse {
+    pub id: String,
+    /// Always `"response.deleted"`.
+    pub object: String,
+    pub deleted: bool,
+}
+
+/// Returned by POST /responses/input_tokens.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TokenCountsResource {
+    /// Always `"response.input_tokens"`.
+    pub object: String,
+    pub input_tokens: u32,
+}
+
+// ---------------------------------------------------------------------------
+// Fine-tuning checkpoint permissions
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FineTuningCheckpointPermission {
+    pub id: String,
+    /// Always `"checkpoint.permission"`.
+    pub object: String,
+    pub created_at: i64,
+    pub project_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ListFineTuningCheckpointPermissionResponse {
+    /// Always `"list"`.
+    pub object: String,
+    pub data: Vec<FineTuningCheckpointPermission>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_id: Option<String>,
+    pub has_more: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CreateFineTuningCheckpointPermissionRequest {
+    pub project_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeleteFineTuningCheckpointPermissionResponse {
+    pub id: String,
+    /// Always `"checkpoint.permission"`.
+    pub object: String,
+    pub deleted: bool,
+}
+
+// ---------------------------------------------------------------------------
+// Delete responses for Assistants, Threads, Messages, Vector Stores
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeleteAssistantResponse {
+    pub id: String,
+    /// Always `"assistant.deleted"`.
+    pub object: String,
+    pub deleted: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeleteThreadResponse {
+    pub id: String,
+    /// Always `"thread.deleted"`.
+    pub object: String,
+    pub deleted: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeleteMessageResponse {
+    pub id: String,
+    /// Always `"thread.message.deleted"`.
+    pub object: String,
+    pub deleted: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeleteVectorStoreResponse {
+    pub id: String,
+    /// Always `"vector_store.deleted"`.
+    pub object: String,
+    pub deleted: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeleteVectorStoreFileResponse {
+    pub id: String,
+    /// Always `"vector_store.file.deleted"`.
+    pub object: String,
+    pub deleted: bool,
+}
+
+// ---------------------------------------------------------------------------
+// DeleteModelResponse  (DELETE /models/{model})
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeleteModelResponse {
+    pub id: String,
+    /// Always `"model"`.
+    pub object: String,
+    pub deleted: bool,
+}
+
+// ---------------------------------------------------------------------------
+// CompleteUploadRequest  (POST /uploads/{upload_id}/complete)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CompleteUploadRequest {
+    /// Ordered list of part IDs that make up the upload.
+    pub part_ids: Vec<String>,
+    /// Optional MD5 checksum to verify upload integrity.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub md5: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// ListFineTuningJobCheckpointsResponse  (GET /fine_tuning/jobs/{id}/checkpoints)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ListFineTuningJobCheckpointsResponse {
+    /// Always `"list"`.
+    pub object: String,
+    pub data: Vec<FineTuningJobCheckpoint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_id: Option<String>,
+    pub has_more: bool,
+}
+
+// ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 

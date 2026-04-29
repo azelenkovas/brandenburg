@@ -1,9 +1,3 @@
-mod config;
-mod file_store;
-mod models;
-mod proxy;
-mod translators;
-
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -12,6 +6,9 @@ use hyper_util::server::conn::auto::Builder as AutoBuilder;
 use hyper_util::service::TowerToHyperService;
 use tokio::net::TcpListener;
 use tracing::info;
+
+use brandenburg::config;
+use brandenburg::proxy;
 
 /// Brandenburg AI Gateway — translating OpenAI-compatible requests to Anthropic
 /// or OpenAI backends.
