@@ -4,3 +4,14 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+clap = { version = "4.6.1", features = ["derive"] }
+config = "0.15.22"
+derive_builder = "0.20.2"
+reqwest = { version = "0.13.3", features = ["default-tls", "json", "query"] }
+serde = { version = "1.0.228", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+url = "2.5.8"
+wiremock = "0.6.5"
+
+[dev-dependencies]
+tempfile = "3.27.0"

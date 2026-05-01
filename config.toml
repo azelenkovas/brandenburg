@@ -1,0 +1,9 @@
+[[endpoints]]
+name = "openapi"
+endpoint_type = "openai"
+endpoint_url = "https://api.openapi.com"
+
+[[endpoints]]
+name = "anthropic"
+endpoint_type = "anthropic"
+endpoint_url = "https://api.anthropic.com"
